@@ -479,5 +479,7 @@ def open_browser():
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    Timer(1, open_browser).start()  # Auto-open browser after 1 second
+    # Only open browser if this is the main process (not the reloader)
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        Timer(1, open_browser).start()
     app.run(host="0.0.0.0", port=port, debug=True)
