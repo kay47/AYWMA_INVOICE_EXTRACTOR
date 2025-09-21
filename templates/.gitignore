@@ -1,0 +1,28 @@
+# Byte-compiled / cache files
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+.env/
+.venv/
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Uploads and generated files
+uploads/
+*.pdf
+*.xlsx
+*.csv
+
+# Logs
+*.log
+
+# IDE/project settings
+.vscode/
+.idea/
+*.iml
