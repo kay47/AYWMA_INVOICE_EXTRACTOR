@@ -66,7 +66,7 @@ def extract_invoice_data_ordered(text: str) -> List[Dict[str, Any]]:
         table_section = text[table_start:start_pos]
         
         # Extract AyWMA codes (words with prefix AYWMA or AyWMA)
-        aywma_pattern = r'(AyWMA\d+)'
+        aywma_pattern = r'(AyWMA[0-9A-Za-z]+)'
         aywma_matches = re.findall(aywma_pattern, section, re.IGNORECASE)
         if aywma_matches:
             invoice_data['aywma_code'] = aywma_matches[0]
