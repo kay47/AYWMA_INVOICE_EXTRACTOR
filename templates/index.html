@@ -473,31 +473,31 @@
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='total_outstanding')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='total_outstanding')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Outstanding</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='current_charge')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='current_charge')|select|sum|default(0)) }}</div>
             <div class="stats-label">Current Charges</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='rateable_value')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='rateable_value')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Rateable Value</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='arrears')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='arrears')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Arrears</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='payment')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='payment')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Payments</div>
         </div>
     </div>

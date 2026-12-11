@@ -48,48 +48,65 @@ def extract_invoice_data_ordered(text: str) -> List[Dict[str, Any]]:
         else:
             end_pos = len(text)
             
+        # Extract the section from current invoice to next invoice  
+        # This section contains the property owner name and AyWMA code
         section = text[start_pos:end_pos]
         
-        # Look backwards from invoice number to capture the table data that belongs to this invoice
-        if i == 0:
-            table_start = 0
+        # CRITICAL FIX FOR PYMUPDF TEXT EXTRACTION ORDER:
+        # PyMuPDF extracts page content where the table (PROPERTY RATE line) 
+        # appears in the text BEFORE the invoice number, not after it.
+        # So we need to look BACKWARD from the current invoice number to find its table.
+        if i > 0:
+            # For invoices 2+: look from previous invoice to current invoice
+            table_start = invoice_matches[i-1].start()
+            table_section = text[table_start:start_pos]
         else:
-            # Start from previous invoice end, but look for the table header
-            prev_invoice_end = invoice_matches[i-1].end()
-            table_header_pattern = r'Invoice Type\s+Rateable Value\s+Rate Impost\s+Amount'
-            table_matches = list(re.finditer(table_header_pattern, text[prev_invoice_end:start_pos]))
-            if table_matches:
-                table_start = prev_invoice_end + table_matches[-1].start()  # Get the last (closest) table header
-            else:
-                table_start = prev_invoice_end
-        
-        table_section = text[table_start:start_pos]
+            # For first invoice: look from beginning of document to first invoice
+            table_section = text[0:start_pos]
         
         # Extract AyWMA codes (words with prefix AYWMA or AyWMA)
-        aywma_pattern = r'(AyWMA[0-9A-Za-z]+)'
+        aywma_pattern = r'((?:AyWMA|AYWMA|AyW|AYW)[0-9A-Za-z]+)'
         aywma_matches = re.findall(aywma_pattern, section, re.IGNORECASE)
         if aywma_matches:
             invoice_data['aywma_code'] = aywma_matches[0]
         
         # Extract names with bracket codes (preserve the figures in brackets)
-        to_section = re.search(r'To:\s*\n(.*?)\n.*?AyWMA', section, re.DOTALL | re.IGNORECASE)
+        # Improved pattern to better capture property owner names
+        to_section = re.search(r'To:\s*\n+(.*?)(?:AyWMA|Due Date)', section, re.DOTALL | re.IGNORECASE)
         if to_section:
             name_section = to_section.group(1).strip()
             # Keep the full name with bracket codes
             lines = name_section.split('\n')
             property_code = None
+            property_owner_found = False
             
             for line in lines:
                 line = line.strip()
+                # Skip empty lines and clearly non-name content
+                # FIXED: More precise filter - only skip obvious metadata, not location-like names
+                if not line or re.match(r'^(Due Date|Office Contact|Invoice Date|Bank Name|Account No|Bank Branch|Swift Code|\.)$', line, re.IGNORECASE):
+                    continue
+                
+                # Skip pure location names that appear alone (not part of organization names)
+                if re.match(r'^(EAST LEGON|DZORWULU|WESTLAND|SOUTH LEGON)$', line, re.IGNORECASE):
+                    continue
+                    
                 # Extract property codes in brackets like (A1002), (B904) etc.
                 bracket_match = re.search(r'\(([A-Z]\d+)\)', line)
                 if bracket_match:
                     property_code = bracket_match.group(1)  # Store code without parentheses
                     invoice_data['property_owner'] = line  # Keep full name with brackets
+                    property_owner_found = True
                     break
-                elif line and not re.match(r'^(Signature|EAST LEGON|DZORWULU)', line):
+                else:
+                    # This is a valid property owner name
                     invoice_data['property_owner'] = line
+                    property_owner_found = True
                     break
+            
+            # If no property owner found (blank name), set to empty string or placeholder
+            if not property_owner_found:
+                invoice_data['property_owner'] = ""  # Changed from skipping to empty string
             
             # Store the property code separately
             if property_code:
@@ -99,11 +116,12 @@ def extract_invoice_data_ordered(text: str) -> List[Dict[str, Any]]:
         # Pattern matches: PROPERTY RATE followed by number, rate, and amount
         rateable_patterns = [
             # Pattern 1: Standard table format - PROPERTY RATE [value] [rate] GHS [amount]
-            r'PROPERTY\s+RATE\s+([\d,]+\.?\d*)\s+([\d.]+)\s+GHS\s+([\d,]+\.?\d*)',
-            # Pattern 2: Alternative spacing
-            r'PROPERTY\s+RATE\s+([\d,]+\.?\d*)\s+([\d.]+)\s+GHS\s+([\d,]+\.?\d*)',
-            # Pattern 3: More flexible spacing
-            r'PROPERTY\s+RATE\s+([\d,]+(?:\.\d+)?)\s+([\d.]+)\s+GHS\s+([\d,]+(?:\.\d+)?)'
+            # Improved to handle decimals like 0.00160000 properly
+            r'PROPERTY\s+RATE\s+([\d,]+\.?\d*)\s+(0\.\d+|\d+\.\d+)\s+GHS\s+([\d,]+\.?\d*)',
+            # Pattern 2: Alternative with more flexible decimal matching
+            r'PROPERTY\s+RATE\s+([\d,]+(?:\.\d+)?)\s+(\d+\.?\d*)\s+GHS\s+([\d,]+(?:\.\d+)?)',
+            # Pattern 3: Most permissive pattern
+            r'PROPERTY\s+RATE\s+([\d,]+\.?\d*)\s+([\d.]+)\s+GHS\s+([\d,]+\.?\d*)'
         ]
         
         for pattern in rateable_patterns:
@@ -201,8 +219,9 @@ def extract_invoice_data_ordered(text: str) -> List[Dict[str, Any]]:
                 invoice_data['total_outstanding'] = float(total_amount)
                 break
         
-        # Only add to list if we found essential data
-        if 'aywma_code' in invoice_data and 'property_owner' in invoice_data:
+        # Only add to list if we found essential data (at minimum the aywma_code)
+        # Changed to allow invoices without property_owner names
+        if 'aywma_code' in invoice_data:
             invoices.append(invoice_data)
     
     return invoices

@@ -453,31 +453,31 @@
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='total_outstanding')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='total_outstanding')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Outstanding</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='subtotal')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='subtotal')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Subtotal</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='arrears')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='arrears')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Arrears</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='payment')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='payment')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Payments</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card">
-            <div class="stats-number">GHS {{ "%.2f"|format(invoices|sum(attribute='penalty')|default(0)) }}</div>
+            <div class="stats-number">GHS {{ "%.2f"|format(invoices|map(attribute='penalty')|select|sum|default(0)) }}</div>
             <div class="stats-label">Total Penalties</div>
         </div>
     </div>
