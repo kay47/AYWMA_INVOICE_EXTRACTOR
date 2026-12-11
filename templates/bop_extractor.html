@@ -375,15 +375,24 @@
 
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
     <div class="main-container">
-        <!-- Navigation Section -->
-        <div class="navigation-section">
-            <a href="{{ url_for('index') }}" class="btn btn-nav">
-                <i class="fas fa-arrow-left me-2"></i>Go to Property Tax Extractor
+        <header class="app-header">
+            <a href="{{ url_for('index') }}" class="app-brand">
+                <img src="{{ url_for('static', filename='images/crest.png') }}" alt="AYWMA crest">
+                <span><strong>AYWMA Extractor</strong><span>Invoice processing workspace</span></span>
             </a>
-        </div>
+            <nav class="app-nav" aria-label="Extractor navigation">
+                <a href="{{ url_for('index') }}" class="app-nav-link">
+                    <i class="fas fa-house"></i>Property Tax
+                </a>
+                <a href="{{ url_for('bop_extractor') }}" class="app-nav-link active">
+                    <i class="fas fa-building"></i>BOP
+                </a>
+            </nav>
+        </header>
 
         <!-- Hero Section -->
         <div class="hero-section">
@@ -414,7 +423,8 @@
                     <i class="fas fa-file-pdf upload-icon"></i>
                     <h4>Drop your BOP INVOICE PDF here or click to browse</h4>
                     <p class="text-muted">Supports PDF files up to 2GB • Extracts Business Type, Category, Financial Data</p>
-                    <input type="file" name="pdf" accept="application/pdf" class="custom-file-input" id="pdfInput" required>
+                    <input type="file" name="pdf" accept="application/pdf,.pdf" class="custom-file-input" id="pdfInput" multiple required>
+                    <div class="upload-file-list" aria-live="polite"></div>
                 </div>
                 
                 <div class="text-center mt-4">
@@ -484,6 +494,10 @@
 </div>
 
 
+            <div class="results-toolbar">
+                <input type="search" class="form-control results-search" data-table-search placeholder="Search extracted invoices">
+                <span class="results-count" data-table-count></span>
+            </div>
             <div class="modern-table">
                 <table class="table table-hover mb-0">
                     <thead>
@@ -518,7 +532,13 @@
                     </tbody>
                 </table>
             </div>
-
+            <div class="table-pagination">
+                <span class="results-count" data-page-label></span>
+                <div class="table-page-buttons">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-page-prev>Previous</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-page-next>Next</button>
+                </div>
+            </div>
             <div class="download-section">
                 <h5 class="mb-3"><i class="fas fa-download me-2"></i>Download Your BOP Data</h5>
                 <a href="{{ url_for('download_file', filename=excel_file) }}" class="btn btn-success btn-success-modern">
@@ -770,5 +790,6 @@
     });
 </script>
 
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

@@ -359,23 +359,30 @@ def upload_file():
     if not HAS_AYWMA:
         flash('Property tax extraction is not available. AYWMA module not found.')
         return redirect(url_for('index'))
-    
-    file = request.files.get("pdf")
-    if not file or file.filename == '':
-        flash("No file uploaded")
+
+    files = request.files.getlist("pdf")
+    files = [file for file in files if file and file.filename]
+    if not files:
+        flash("No PDF files uploaded")
         return redirect(url_for('index'))
 
-    filename = secure_filename(file.filename)
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    filename = f"{timestamp}_{filename}"
-    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-    file.save(filepath)
+    uploaded_paths = []
+    extracted_data = []
 
     try:
-        extracted_data = process_pdf_document_ordered(filepath)
+        for file in files:
+            if not file.filename.lower().endswith('.pdf'):
+                continue
+            filename = secure_filename(file.filename)
+            filename = f"{timestamp}_{filename}"
+            filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+            file.save(filepath)
+            uploaded_paths.append(filepath)
+            extracted_data.extend(process_pdf_document_ordered(filepath) or [])
+
         if not extracted_data:
-            flash("No invoice data found in PDF")
-            os.remove(filepath)
+            flash("No invoice data found in the uploaded PDF files")
             return redirect(url_for('index'))
 
         # Save results
@@ -383,12 +390,9 @@ def upload_file():
         csv_filename = f"property_invoice_data_{timestamp}.csv"
         excel_path = os.path.join(app.config['OUTPUT_FOLDER'], excel_filename)
         csv_path = os.path.join(app.config['OUTPUT_FOLDER'], csv_filename)
-        
+
         aywma_export_excel(extracted_data, excel_path)
         aywma_export_csv(extracted_data, csv_path)
-        
-        # Clean up uploaded file
-        os.remove(filepath)
 
         return render_template(
             "index.html",
@@ -399,66 +403,61 @@ def upload_file():
         )
     except Exception as e:
         flash(f"Error processing PDF: {e}")
-        if os.path.exists(filepath):
-            os.remove(filepath)
         return redirect(url_for('index'))
+    finally:
+        for filepath in uploaded_paths:
+            if os.path.exists(filepath):
+                os.remove(filepath)
 
 @app.route('/upload_bop', methods=['POST'])
 def upload_bop_file():
     """Handle file upload for BOP invoices."""
-    if 'pdf' not in request.files:
-        flash('No file selected')
+    files = request.files.getlist("pdf")
+    files = [file for file in files if file and file.filename]
+    if not files:
+        flash('No PDF files selected')
         return redirect(url_for('bop_extractor'))
-    
-    file = request.files['pdf']
-    if file.filename == '':
-        flash('No file selected')
+
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    uploaded_paths = []
+    invoices = []
+
+    try:
+        for file in files:
+            if not file.filename.lower().endswith('.pdf'):
+                continue
+            filename = secure_filename(file.filename)
+            filename = f"bop_{timestamp}_{filename}"
+            filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+            file.save(filepath)
+            uploaded_paths.append(filepath)
+            invoices.extend(process_bop_pdf_document(filepath) or [])
+
+        if not invoices:
+            flash('No BOP invoice data found in the uploaded PDF files.')
+            return redirect(url_for('bop_extractor'))
+
+        excel_filename = f"bop_invoices_{timestamp}.xlsx"
+        csv_filename = f"bop_invoices_{timestamp}.csv"
+        excel_path = os.path.join(app.config['OUTPUT_FOLDER'], excel_filename)
+        csv_path = os.path.join(app.config['OUTPUT_FOLDER'], csv_filename)
+
+        bop_export_to_excel(invoices, excel_path)
+        bop_export_to_csv(invoices, csv_path)
+
+        return render_template('bop_extractor.html',
+                               success=True,
+                               invoices=invoices,
+                               excel_file=excel_filename,
+                               csv_file=csv_filename)
+
+    except Exception as e:
+        flash(f'Error processing BOP PDF: {str(e)}')
         return redirect(url_for('bop_extractor'))
-    
-    if file and file.filename.lower().endswith('.pdf'):
-        filename = secure_filename(file.filename)
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        filename = f"bop_{timestamp}_{filename}"
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-        file.save(filepath)
-        
-        try:
-            # Process the BOP PDF
-            invoices = process_bop_pdf_document(filepath)
-            
-            if not invoices:
-                flash('No BOP invoice data found in the PDF. Please check if the PDF contains the expected format.')
-                os.remove(filepath)
-                return redirect(url_for('bop_extractor'))
-            
-            # Create output files
-            excel_filename = f"bop_invoices_{timestamp}.xlsx"
-            csv_filename = f"bop_invoices_{timestamp}.csv"
-            excel_path = os.path.join(app.config['OUTPUT_FOLDER'], excel_filename)
-            csv_path = os.path.join(app.config['OUTPUT_FOLDER'], csv_filename)
-            
-            # Export data
-            bop_export_to_excel(invoices, excel_path)
-            bop_export_to_csv(invoices, csv_path)
-            
-            # Clean up uploaded file
-            os.remove(filepath)
-            
-            return render_template('bop_extractor.html', 
-                                 success=True, 
-                                 invoices=invoices,
-                                 excel_file=excel_filename,
-                                 csv_file=csv_filename)
-            
-        except Exception as e:
-            flash(f'Error processing BOP PDF: {str(e)}')
+    finally:
+        for filepath in uploaded_paths:
             if os.path.exists(filepath):
                 os.remove(filepath)
-            return redirect(url_for('bop_extractor'))
-    
-    else:
-        flash('Please upload a valid PDF file')
-        return redirect(url_for('bop_extractor'))
 
 @app.route("/download/<filename>")
 def download_file(filename):
